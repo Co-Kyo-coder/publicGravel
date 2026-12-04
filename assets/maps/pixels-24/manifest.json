@@ -1,0 +1,132 @@
+[
+  {
+    "name": "door-closed",
+    "size": [
+      24,
+      18
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/door-closed.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "door-open",
+    "size": [
+      24,
+      18
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/door-open.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "wall-top",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/wall-top.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "wall-side",
+    "size": [
+      24,
+      18
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/wall-side.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "floor",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/floor.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "floor-cracked",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/floor-cracked.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "chest-closed",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/chest-closed.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "chest-open",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/chest-open.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "bunk",
+    "size": [
+      48,
+      48
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/bunk.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "crate",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/crate.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "barrel",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/barrel.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "lamp",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/lamp.png",
+    "processing": "native-pixel edge finishing"
+  },
+  {
+    "name": "drain",
+    "size": [
+      24,
+      24
+    ],
+    "pixels_per_cell": 24,
+    "source": "assets/maps/pixels-24-raw/drain.png",
+    "processing": "native-pixel edge finishing"
+  }
+]

@@ -1,0 +1,80 @@
+[
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\chest-closed.png",
+    "output": "chest-closed.png",
+    "source_size": [
+      292,
+      292
+    ],
+    "size": [
+      32,
+      32
+    ],
+    "filter": "NEAREST"
+  },
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\chest-open.png",
+    "output": "chest-open.png",
+    "source_size": [
+      292,
+      292
+    ],
+    "size": [
+      32,
+      32
+    ],
+    "filter": "NEAREST"
+  },
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\floor-cracked.png",
+    "output": "floor-cracked.png",
+    "source_size": [
+      241,
+      241
+    ],
+    "size": [
+      32,
+      32
+    ],
+    "filter": "NEAREST"
+  },
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\floor.png",
+    "output": "floor.png",
+    "source_size": [
+      241,
+      241
+    ],
+    "size": [
+      32,
+      32
+    ],
+    "filter": "NEAREST"
+  },
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\wall-side.png",
+    "output": "wall-side.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "size": [
+      32,
+      16
+    ],
+    "filter": "NEAREST"
+  },
+  {
+    "source": "C:\\Users\\Administrator\\Desktop\\GravelsVengeance\\assets\\maps\\pixelmash-source\\wall-top.png",
+    "output": "wall-top.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "size": [
+      32,
+      32
+    ],
+    "filter": "NEAREST"
+  }
+]

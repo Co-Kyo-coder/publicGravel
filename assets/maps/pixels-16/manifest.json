@@ -1,0 +1,132 @@
+[
+  {
+    "name": "door-closed",
+    "source": "assets\\maps\\recessed-door-source\\door-closed.png",
+    "size": [
+      16,
+      12
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "door-open",
+    "source": "assets\\maps\\recessed-door-source\\door-open.png",
+    "size": [
+      16,
+      12
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "wall-top",
+    "source": "assets\\maps\\pixelmash-source\\wall-top.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "wall-side",
+    "source": "assets\\maps\\sideview-source\\wall-side.png",
+    "size": [
+      16,
+      12
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "floor",
+    "source": "assets\\maps\\pixelmash-source\\floor.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "floor-cracked",
+    "source": "assets\\maps\\pixelmash-source\\floor-cracked.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "chest-closed",
+    "source": "assets\\maps\\pixelmash-source\\chest-closed.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "chest-open",
+    "source": "assets\\maps\\pixelmash-source\\chest-open.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "bunk",
+    "source": "assets\\maps\\props-source\\bunk.png",
+    "size": [
+      32,
+      32
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "crate",
+    "source": "assets\\maps\\props-source\\crate.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "barrel",
+    "source": "assets\\maps\\props-source\\barrel.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "lamp",
+    "source": "assets\\maps\\props-source\\lamp.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  },
+  {
+    "name": "drain",
+    "source": "assets\\maps\\props-source\\drain.png",
+    "size": [
+      16,
+      16
+    ],
+    "pixels_per_cell": 16,
+    "filter": "NEAREST"
+  }
+]
