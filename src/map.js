@@ -2,6 +2,23 @@
 const size=40,cols=24,rows=15;
 // Rules and art coordinates are documented in docs/prison-layout.md.
 const rules=Object.freeze({corridorTop:6,corridorBottom:8,minRoomWidth:4,maxRoomWidth:5,minDepth:2,maxDepth:5});
+function materialHash(seed,x,y){
+ let hash=(Math.imul(x+17,374761393)^Math.imul(y+31,668265263)^seed)>>>0;
+ hash=Math.imul(hash^(hash>>>13),1274126177)>>>0;
+ return (hash^(hash>>>16))>>>0;
+}
+function wangMasks(seed){
+ const masks=new Uint8Array(cols*rows);
+ // Each grid vertex supplies two independent labels: the edges going south and east.
+ // Tile bits are west, east, north, south, in the same order as the atlas columns.
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  const corner=materialHash(seed,x,y);
+  const east=materialHash(seed,x+1,y)&1;
+  const south=(materialHash(seed,x,y+1)>>>1)&1;
+  masks[y*cols+x]=(corner&1)|(east<<1)|((corner&2)<<1)|(south<<3);
+ }
+ return masks;
+}
 function prisonArena(theme='prison'){
  const floor=(x,y)=>x>=6&&x<=17&&y>=2&&y<=13;
  const points=[];
@@ -9,14 +26,27 @@ function prisonArena(theme='prison'){
  return {theme,floor,visibleFloor:floor,walkable:floor,points,entry:{x:480,wallY:560,landY:460},exit:{x:500,y:100,wallY:40},
   props:[],decals:[],breakables:[],hidden:{open:false,revealed:false},materialSeed:93263};
 }
-function merchantRoom(theme,materialSeed){
+function finalArena(){
+ const bounds={left:5*size,right:19*size,top:3*size,bottom:12*size};
+ const center={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2};
+ const floor=(col,row)=>col*size>=bounds.left&&col*size<bounds.right&&row*size>=bounds.top&&row*size<bounds.bottom;
+ const points=[];
+ for(let y=bounds.top+size/2;y<bounds.bottom;y+=size){
+  for(let x=bounds.left+size/2;x<bounds.right;x+=size)points.push({x,y});
+ }
+ return {finalArena:true,theme:'londinium',bounds,center,
+  spawn:{...center},bossSpawn:{x:center.x-4.5*size,y:center.y},
+  floor,visibleFloor:floor,walkable:floor,points,props:[],decals:[],breakables:[],
+  hidden:{open:false,revealed:false},materialSeed:93263};
+}
+function merchantRoom(theme,materialSeed,unattended=false){
  const floor=(x,y)=>x>=6&&x<=17&&y>=4&&y<=10&&
   ((y!==4&&y!==10)||(x>6&&x<17));
  const exit={x:620,y:181,wallY:120};
- const merchant={kind:'merchant',x:480,y:252};
+ const merchant={kind:unattended?'sign':'merchant',x:480,y:252};
  const goods=[[413,306],[480,319],[547,300]].map(([x,y],index)=>({kind:'goods',index,x,y}));
- const stations=[...goods,merchant,{kind:'refresh',x:593,y:266},
-  {kind:'heal',x:357,y:292},{kind:'exit',...exit}];
+ const services=unattended?[]:[{kind:'refresh',x:593,y:266},{kind:'heal',x:357,y:292}];
+ const stations=[...goods,merchant,...services,{kind:'exit',...exit}];
  const props=[{kind:'crate',x:308,y:217,w:1,h:1},{kind:'barrel',x:338,y:198,w:1,h:1}];
  if(theme==='snowfield')props.push({kind:'field-tent',x:366,y:162,w:2,h:2});
  else if(theme==='prison')props.push({kind:'lamp',x:400,y:3*size,w:1,h:1,wallMounted:true});
@@ -28,7 +58,7 @@ function merchantRoom(theme,materialSeed){
   if(prop.kind==='field-tent'||prop.kind==='lamp')prop.baseInsets=[4,14,4,2];
   bases.push(propBase(prop));
  }
- for(const station of stations.filter(s=>['merchant','heal','refresh'].includes(s.kind))){
+ for(const station of [merchant,...services]){
   bases.push({left:station.x-12,right:station.x+12,top:station.y-5,bottom:station.y+3});
  }
  for(const base of bases){
@@ -36,7 +66,7 @@ function merchantRoom(theme,materialSeed){
    for(let col=Math.floor(base.left/size);col<=Math.floor(base.right/size);col++)
     blockers[row*cols+col]=base;
  }
- return {shop:true,theme,materialSeed,floor,visibleFloor:floor,walkable:floor,
+ return {shop:true,unattended,theme,materialSeed,floor,visibleFloor:floor,walkable:floor,
   spawn:{x:480,y:380},exit,merchant,stations,props,blockers,decals:[],breakables:[],
   hidden:{open:false,revealed:false},icy:()=>false,icyAt:()=>false};
 }
@@ -445,5 +475,5 @@ function direction(m,e,p,nav){
  return turn?Math.atan2(turn.y-e.y,turn.x-e.x):null;
 }
 
-root.GVMap={size,cols,rows,rules,propBase,prisonArena,merchantRoom,royalAvenue,generate,damageWall,damageProp,explore,fits,move,sight,clearApproach,field,direction};if(typeof module!=='undefined')module.exports=root.GVMap;
+root.GVMap={size,cols,rows,rules,materialHash,wangMasks,propBase,prisonArena,finalArena,merchantRoom,royalAvenue,generate,damageWall,damageProp,explore,fits,move,sight,clearApproach,field,direction};if(typeof module!=='undefined')module.exports=root.GVMap;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -1,19 +1,26 @@
 (function(root){
 const freezeDuration=1.2,windInterval=7,coldSlow=.35;
+const sandInterval=3,sandRadius=3;
+const iberiaDot='蚀';
+const corrosionDuration=4;
 const descriptions={
  萨尔贡:sargonDescriptions(0),
  谢拉格:kjeragDescriptions(0,1),
  阿戈尔:['击杀回复 1 + 当前阿戈尔层数的 5% 生命并永久获得 1 层阿戈尔（本局）。','每层坚守增加 1 攻击；击杀获得 2 层，回复 2 + 当前阿戈尔层数的 10% 生命。'],
  叙拉古:['每场开始的前（3 + 层数）秒，攻速提高 80% ×（1 + 层数）。','攻击施加恐慌；迟钝、眩晕、寒冷、冻结或恐慌的敌人每秒流失 6 ×（1 + 层数）生命。'],
  卡米西尔:kazimierzDescriptions(0),
- 乌萨斯:['击杀获得 1 层战内乌萨斯；每层提供 1 层临时坚守、精准、灵巧和聚合。','每次击杀召唤（1 + 当前层数）个敌方幽灵；幽灵不主动攻击，被我方击中立即爆炸，对附近敌人造成 18 点伤害。'],
- 伊比利亚:['命中施加持续 4 秒的法术伤害，每层每秒 4 点，上限为 2 + 核心层数。','每层使目标迟钝 8%；叠满向附近敌人扩散全部层数。'],
+ 乌萨斯:['击杀获得 1 层战内乌萨斯，每层乌萨斯提供 1 层坚守、精准、灵巧和聚合。','每次击杀召唤 1 个敌方幽灵，每满 100 层乌萨斯额外召唤 1 个。幽灵被我方击中时爆炸，对附近敌人造成 18 点伤害。'],
+ 伊比利亚:iberiaDescriptions(0,1),
  莱塔尼亚:['击杀召唤小节。小节和乐部每秒流失自身最大生命值的 5%。召唤时，每个有效奥数层增加 1 点最大生命，每满 2 个有效层增加 1 点攻击。','召唤有 35% 概率变为乐部；每个存活乐部使攻速提高 20%。']
 };
 const names=Object.keys(descriptions);
-function freshRoom(){return {time:0,dashBoostRemaining:0,sand:{elapsed:0,tiles:new Map(),waves:[]},wind:windInterval,rollPrecision:0,kills:0,allies:[]};}
+function freshRoom(){return {time:0,dashBoostRemaining:0,sand:{elapsed:0,tiles:new Map()},wind:windInterval,rollPrecision:0,kills:0,brokenProjectiles:0,allies:[]};}
 function rank(p,n){return p.cores?.[n]||0;}
-function layers(p,n){return (p.coreStacks?.[n]||0)+(n==='乌萨斯'?(p.battle?.kills||0):0);}
+function layers(p,n){
+ const permanent=p.coreStacks?.[n]||0;
+ if(n==='乌萨斯')return permanent+(p.battle?.kills||0)+(p.battle?.brokenProjectiles||0);
+ return permanent;
+}
 function strength(p,n){return rank(p,n)?1+layers(p,n):0;}
 function pick(p,n){
  if(!names.includes(n)||rank(p,n)>=2)return false;
@@ -73,6 +80,17 @@ function coldTime(stacks){return 2+.02*stacks;}
 function frozenTime(stacks){return freezeDuration+.01*stacks;}
 function windImpactDamage(stacks){return 30+Math.floor(stacks/2);}
 function statusDurationFactor(p){return p.inventory?.includes('驱逐者瓦斯')?2:1;}
+function iberiaStats(stacks){
+ const bonus=Math.floor(stacks/20);
+ return {damage:4+bonus,cap:2+bonus};
+}
+function iberiaDescriptions(stacks,durationFactor){
+ const {damage,cap}=iberiaStats(stacks);
+ return [
+  `命中施加 1 层腐蚀，并将持续时间刷新至 ${corrosionDuration*durationFactor} 秒。当前每层每秒 ${damage} 点法术伤害，最多叠加 ${cap} 层。伊比利亚每满 20 层，每层腐蚀的每秒伤害和腐蚀层数上限各加 1。`,
+  '每层腐蚀使目标减速 8%，最多减速 80%。带有腐蚀的敌人死亡时，周围每个敌人获得其一半的腐蚀层数（向下取整），与已有腐蚀叠加至上限。'
+ ];
+}
 function kjeragDescriptions(stacks,durationFactor){
  const fmt=value=>Number(value.toFixed(2));
  const cold=fmt(coldTime(stacks)*durationFactor),frozen=fmt(frozenTime(stacks)*durationFactor);
@@ -83,6 +101,7 @@ function kjeragDescriptions(stacks,durationFactor){
  ];
 }
 function describe(p,name){
+ if(name==='伊比利亚')return iberiaDescriptions(layers(p,name),statusDurationFactor(p));
  if(name==='萨尔贡')return sargonDescriptions(layers(p,name));
  if(name==='谢拉格')return kjeragDescriptions(layers(p,name),statusDurationFactor(p));
  if(name==='卡米西尔')return kazimierzDescriptions(layers(p,name));
@@ -109,22 +128,32 @@ function hit(p,e,w){
   if(s.panic<=0){s.angle=w.random()*Math.PI*2;s.turn=.35;}
   s.panic=1.5;
  }
- applyIberia(p,e,w);
+ applyIberia(p,e);
 }
-function applyIberia(p,e,w){
- if(!rank(p,'伊比利亚'))return;
+function addCorrosion(e,amount,cap,tier){
  const s=status(e);
- const cap=2+layers(p,'伊比利亚');
- s.dot=4;s.stacks=Math.min(cap,s.stacks+1);
- if(rank(p,'伊比利亚')===2){
-  s.poisonSlow=Math.min(.8,.08*s.stacks);
-  if(s.stacks===cap)for(const other of w.enemies){
-   if(other===e||other.transit||other.hp<=0||distance(e,other)>92)continue;
-   const o=status(other);o.dot=4;o.stacks=cap;o.poisonSlow=s.poisonSlow;
-  }
+ s.stacks=Math.min(cap,s.stacks+amount);
+ s.dot=corrosionDuration;
+ if(tier===2)s.poisonSlow=Math.min(.8,.08*s.stacks);
+}
+function applyIberia(p,e){
+ const tier=rank(p,'伊比利亚');if(!tier)return;
+ const {cap}=iberiaStats(layers(p,'伊比利亚'));
+ addCorrosion(e,1,cap,tier);
+}
+function spreadCorrosion(p,e,w){
+ const tier=rank(p,'伊比利亚');
+ if(tier!==2||!(e.status?.dot>0))return;
+ const amount=Math.floor(e.status.stacks/2);
+ if(amount<1)return;
+ const {cap}=iberiaStats(layers(p,'伊比利亚'));
+ for(const other of w.enemies){
+  if(other===e||other.transit||other.hp<=0||distance(e,other)>92)continue;
+  addCorrosion(other,amount,cap,tier);
  }
 }
 function kill(p,e,w){
+ spreadCorrosion(p,e,w);
  if(p.weapon==='圣铃'&&e.status?.freeze>0)p.coreStacks.谢拉格=layers(p,'谢拉格')+1;
  const b=p.battle,ag=rank(p,'阿戈尔');
  if(ag){const heal=ag===2?2+.1*layers(p,'阿戈尔'):1+.05*layers(p,'阿戈尔');p.coreStacks.阿戈尔=layers(p,'阿戈尔')+ag;p.hp=Math.min(w.max(),p.hp+heal);}
@@ -132,7 +161,8 @@ function kill(p,e,w){
  if(rank(p,'乌萨斯')){
   b.kills++;
   if(rank(p,'乌萨斯')===2){
-   for(let i=0;i<strength(p,'乌萨斯');i++)w.enemies.push({kind:'幽灵',x:e.x,y:e.y,hp:1,max:1,def:0,r:6,blockWeight:1,speed:105});
+   const ghosts=1+Math.floor(layers(p,'乌萨斯')/100);
+   for(let i=0;i<ghosts;i++)w.enemies.push({kind:'幽灵',x:e.x,y:e.y,hp:1,max:1,def:0,r:6,blockWeight:1,speed:105});
   }
  }
  if(rank(p,'莱塔尼亚')){
@@ -141,12 +171,13 @@ function kill(p,e,w){
   b.allies.push({max,ranged:true,attackRange:52,blockWeight:band?2:1,kind:band?'乐部':'小节',x:e.x,y:e.y,hp:max,attack:8+Math.floor(arc/2),cd:0,r:6});
  }
 }
-function burst(a,w){
+function burst(a,w,p){
  if(a.hp<=0)return;
  const targets=[...w.enemies],pending=[a];
  a.hp=0;
  while(pending.length){
   const ghost=pending.pop();
+  if(p)spreadCorrosion(p,ghost,w);
   w.ghostBurst?.(ghost);
   for(const e of targets){
    if(e.hp<=0||distance(e,ghost)>=72)continue;
@@ -156,58 +187,81 @@ function burst(a,w){
  }
 }
 function sandStats(stacks){
- return {interval:Math.max(2,6-.2*stacks),slow:Math.min(65,25+2*stacks),damage:8+2*stacks};
+ return {count:1+Math.floor(stacks/20),slow:Math.min(100,25+stacks/10),damage:8+stacks/10};
 }
 function sargonDescriptions(stacks){
- const {interval,slow,damage}=sandStats(stacks);
+ const {count,slow,damage}=sandStats(stacks);
  return [
-  `每 ${Number(interval.toFixed(1))} 秒将周围 3 格半径内所有敌人脚下的地块变为流沙，本局内持续留在原地。流沙上的敌人迟钝，移速降低 ${slow}%。`,
-  `流沙每秒向上下左右扩散一格，最多扩散两圈。在流沙上每停留 1 秒，敌人受到 ${damage} 点法术伤害。`
+  `每 ${sandInterval} 秒在周围 ${sandRadius} 格内铺设 ${count} 格流沙，优先铺在敌人脚下。每满 20 层多铺 1 格。流沙上的敌人移速降低 ${slow}%。`,
+  `每次铺沙时，场上所有流沙同时向上下左右可通行的地块扩散 1 格。敌人在流沙上每停留 1 秒，受到 ${damage} 点法术伤害。`
  ];
 }
 const sandDirections=[[1,0],[-1,0],[0,1],[0,-1]];
-function addSandTile(sand,wave,w,x,y,at,front){
- const key=x+','+y;
- if(wave.seen.has(key)||!w.sandFloor(x,y))return;
- wave.seen.add(key);front.push({x,y});
- if(!sand.tiles.has(key))sand.tiles.set(key,{x,y,from:at});
+const nearbySandOffsets=[];
+for(let y=-sandRadius;y<=sandRadius;y++)for(let x=-sandRadius;x<=sandRadius;x++){
+ const distanceSquared=x*x+y*y;
+ if(distanceSquared<=sandRadius*sandRadius)nearbySandOffsets.push({x,y,distanceSquared});
 }
-function advanceSand(p,dt,w){
- const tier=rank(p,'萨尔贡');if(!tier)return;
- const sand=p.battle.sand,now=p.battle.time,size=w.tileSize;
- const {interval,slow,damage}=sandStats(layers(p,'萨尔贡'));
- sand.elapsed+=dt;
- if(sand.elapsed+1e-9>=interval){
-  sand.elapsed%=interval;if(interval-sand.elapsed<1e-9)sand.elapsed=0;
-  const at=now-sand.elapsed,wave={seen:new Set(),front:[],next:at+1,rings:2};
-  for(const e of w.enemies){
-   if(e.transit||e.hp<=0||distance(e,p)>3*size)continue;
-   addSandTile(sand,wave,w,Math.floor(e.x/size),Math.floor(e.y/size),at,wave.front);
-  }
-  if(tier===2&&wave.front.length)sand.waves.push(wave);
+nearbySandOffsets.sort((a,b)=>a.distanceSquared-b.distanceSquared);
+function sandTileAt(sand,unit,size){
+ return sand.tiles.get(Math.floor(unit.x/size)+','+Math.floor(unit.y/size));
+}
+function addSandTile(sand,w,x,y,at){
+ const key=x+','+y;
+ if(sand.tiles.has(key)||!w.sandFloor(x,y))return false;
+ sand.tiles.set(key,{x,y,from:at});
+ return true;
+}
+function laySand(p,w,at){
+ const sand=p.battle.sand,size=w.tileSize;
+ const targets=w.enemies.filter(e=>e.hp>0&&!e.transit&&distance(e,p)<=sandRadius*size);
+ targets.sort((a,b)=>distance(a,p)-distance(b,p));
+ let {count}=sandStats(layers(p,'萨尔贡'));
+ for(const e of targets){
+  if(addSandTile(sand,w,Math.floor(e.x/size),Math.floor(e.y/size),at)&&--count===0)return;
  }
- for(const wave of sand.waves){
-  while(wave.rings&&wave.next<=now+1e-9){
-   const front=[];
-   for(const tile of wave.front)for(const [dx,dy] of sandDirections)
-    addSandTile(sand,wave,w,tile.x+dx,tile.y+dy,wave.next,front);
-   wave.front=front;wave.rings--;wave.next++;
-  }
+ const cx=Math.floor(p.x/size),cy=Math.floor(p.y/size);
+ for(const offset of nearbySandOffsets){
+  if(addSandTile(sand,w,cx+offset.x,cy+offset.y,at)&&--count===0)return;
  }
- sand.waves=sand.waves.filter(wave=>wave.rings&&wave.front.length);
+}
+function spreadSand(sand,w,at){
+ // Newly spread tiles will expand on the next pulse.
+ for(const tile of [...sand.tiles.values()])for(const [dx,dy] of sandDirections){
+  addSandTile(sand,w,tile.x+dx,tile.y+dy,at);
+ }
+}
+function affectSandOccupants(p,w,tier,dt){
+ const sand=p.battle.sand;
+ const {slow,damage}=sandStats(layers(p,'萨尔贡'));
  for(const e of [...w.enemies]){
   if(e.transit||e.hp<=0)continue;
-  const tile=sand.tiles.get(Math.floor(e.x/size)+','+Math.floor(e.y/size));
+  const tile=sandTileAt(sand,e,w.tileSize);
   if(!tile&&!e.status?.sandSlow)continue;
   const s=status(e);
   s.sandSlow=tile?slow/100:0;
   if(tier===2&&tile){
-   const exposure=Math.max(0,now-Math.max(tile.from,now-dt));
-   s.sandTick=(s.sandTick||0)+exposure;
+   s.sandTick=(s.sandTick||0)+dt;
    while(s.sandTick+1e-9>=1&&e.hp>0){s.sandTick=Math.max(0,s.sandTick-1);w.damage(e,damage,'流沙');}
   }
   if(!s.sandSlow)s.sandTick=0;
  }
+}
+function advanceSand(p,dt,w){
+ const tier=rank(p,'萨尔贡');if(!tier)return;
+ const sand=p.battle.sand;
+ let remaining=dt;
+ while(sand.elapsed+remaining+1e-9>=sandInterval){
+  const untilPulse=Math.min(remaining,sandInterval-sand.elapsed);
+  affectSandOccupants(p,w,tier,untilPulse);
+  remaining-=untilPulse;
+  sand.elapsed=0;
+  const at=p.battle.time-remaining;
+  laySand(p,w,at);
+  if(tier===2)spreadSand(sand,w,at);
+ }
+ sand.elapsed+=remaining;
+ affectSandOccupants(p,w,tier,remaining);
 }
 function advance(p,dt,w){
  const b=p.battle;b.time+=dt;
@@ -232,7 +286,12 @@ function advance(p,dt,w){
    s.bleedTick+=dt;if(s.bleedTick>=1){s.bleedTick-=1;w.damage(e,6*strength(p,'叙拉古'),'失血');}
   }else s.bleedTick=0;
   if(s.dot>0){
-   s.dotTick+=dt;if(s.dotTick>=1){s.dotTick-=1;w.damage(e,4*s.stacks,'蚀');}
+   s.dotTick+=dt;
+   if(s.dotTick>=1){
+    s.dotTick-=1;
+    const {damage}=iberiaStats(layers(p,'伊比利亚'));
+    w.damage(e,damage*s.stacks,iberiaDot);
+   }
   }
   if(s.freeze>0){
    const remaining=s.freeze-statusDt;
@@ -269,6 +328,6 @@ function advanceAllies(b,dt,w){
  }
  b.allies=b.allies.filter(a=>a.hp>0);
 }
-const api={buffPower,weakenDuration,weakenPercent,statusDurationFactor,enemyAttack,enemyDefense,names,descriptions,describe,freezeDuration,applyCold,freshRoom,rank,layers,pick,effective,haste,roll,hit,applyIberia,kill,advance,advanceAllies,movement,multiplier,burst};
+const api={iberiaDot,sandTileAt,buffPower,weakenDuration,weakenPercent,statusDurationFactor,enemyAttack,enemyDefense,names,descriptions,describe,freezeDuration,applyCold,freshRoom,rank,layers,pick,effective,haste,roll,hit,applyIberia,kill,advance,advanceAllies,movement,multiplier,burst};
 if(typeof module!=='undefined')module.exports=api;root.GVFactions=api;
 })(globalThis);

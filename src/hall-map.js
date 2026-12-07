@@ -35,6 +35,7 @@ function create(){
   {x:260,y:330,w:84,h:55,finish:'grate'}
  ];
  const merchant={kind:'merchant',x:622,y:311};
+ const cradles=[['cat',212,259],['dog',420,404],['serpent',737,191]].map(([animal,x,y])=>({kind:'cradle',animal,x,y}));
  const heal={kind:'heal',x:525,y:314},refresh={kind:'refresh',x:716,y:322};
  const exit={kind:'exit',x:480,y:142,wallY:80};
  const goods=[[558,360],[622,374],[686,357]].map(([x,y],index)=>({kind:'goods',index,x,y}));
@@ -57,9 +58,10 @@ function create(){
  for(const item of furnishings)block(item,...bases[item.kind]);
  for(const npc of envoys)if(!npc.seated)block(npc,8,4,2);
  for(const station of [merchant,heal,refresh])block(station,12,5,3);
+ for(const cradle of cradles)block(cradle,18,12,1);
 
  return {hall:true,shop:true,theme:'cyber',materialSeed:82741,
-  spawn:{x:480,y:408},exit,merchant,stations:[...envoys,merchant,...goods,heal,refresh,exit],
+  spawn:{x:480,y:408},exit,merchant,stations:[...envoys,...cradles,merchant,...goods,heal,refresh,exit],
   furnishings,platforms,floor,visibleFloor:floor,walkable:floor,blockers,props:[],decals:[],breakables:[],
   hidden:{open:false,revealed:false},icy:()=>false,icyAt:()=>false};
 }

@@ -301,6 +301,14 @@
       if (s.kind==='core') layers.push({
         y:s.y, paint:()=>paintAtPixelScale(ctx,g=>delegate(g,s,t,focus===s))
       });
+      if (s.kind==='cradle') layers.push({
+        y:s.y, paint:()=>paintAtPixelScale(ctx,g=>{
+          const x=Math.round(s.x/pixel), y=Math.round(s.y/pixel);
+          const art=mapArt('cradle-'+s.animal);
+          shadow(g,x,y-1,14,3);
+          if (art) g.drawImage(art,x-18,y-30);
+        })
+      });
     }
     return layers;
   }
@@ -308,6 +316,7 @@
   const layout=root.GVHallMap.create();
   for (const name of backdropNames) mapArt(name);
   for (const item of layout.furnishings) mapArt(item.kind);
+  for (const s of layout.stations.filter(s=>s.kind==='cradle')) mapArt('cradle-'+s.animal);
   for (const station of layout.stations.filter(s=>s.kind==='core')) {
     delegateFrame(station,0);
     delegateFrame(station,1);
