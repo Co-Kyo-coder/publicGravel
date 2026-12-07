@@ -63,10 +63,12 @@ function archiveStages(index){
  if(index===5)return [6];
  if(index===11)return [12];
  if(archiveKinds[index]===tentacleMage.kind)return [14,15,16,17];
+ if(archiveKinds[index]===tentacleMass.kind)return [13,14,15,16,17,18];
  if(index>=15)return [13,14,15,16,17];
  if(index>=12)return [];
- const first=index<5?index+1:index+1;
- return Array.from({length:(index<5?5:12)-first+1},(_,n)=>first+n);
+ const first=index+1;
+ const last=index<5?([0,2,4].includes(index)?6:5):12;
+ return Array.from({length:last-first+1},(_,n)=>first+n);
 }
 function archiveStats(index,stage,form,action=0){
  const kind=archiveKinds[index];
@@ -98,7 +100,7 @@ function archiveStats(index,stage,form,action=0){
  if(index===13||index===14){
   const heal=index===14;
   return [['持续时间',droneLifetime+' 秒'],['作用半径',heal?healRadius:bombRadius],['生效间隔',(heal?1:bombInterval)+' 秒'],
-   [heal?'单次治疗':'单次伤害',heal?healFraction*100+'% 最大生命':'召唤者攻击 × 0.75']];
+   [heal?'单次治疗':'单次伤害',heal?healFraction*100+'% 最大生命':'召唤者攻击 × 0.7']];
  }
  let e;
  if(kind===ducareBase.kind)e={...ducareBase,bloodPhase:form+1,max:form?ducareSecondHealth:ducareBase.max};

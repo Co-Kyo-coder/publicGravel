@@ -5,7 +5,7 @@ let coins=[], groundItems=[], enteringShop=false;
 let fallenEnemies=[];
 let bombDrones=[];
 let healingDrones=[];
-const healRadius=64,healFraction=.04;
+const healRadius=64,healFraction=.03;
 const summonDuration=2, summonFrameTime=.14;
 const bombRadius=46, droneLifetime=10, bombInterval=2;
 let bossScene=null;
@@ -346,11 +346,12 @@ const roomsPerFloor=6;
 const floorNames=['监狱','冰原','伦蒂尼姆'];
 const floorThemes=['prison','snowfield','londinium'];
 const totalRooms=roomsPerFloor*floorNames.length;
-// Base stats in the first room of each chapter and the increase per subsequent room.
-const chapterCombatStats=[
- {attack:9,attackStep:1.5,defense:.7,defenseStep:.7},
- {attack:25,attackStep:2.4,defense:7,defenseStep:1},
- {attack:56,attackStep:1.2,defense:18,defenseStep:.55}
+// Fixed encounter budgets calibrated from full-health-clear entry medians.
+// Each row is neutral HP, attack and defense; roster factors describe combat roles.
+const stageBudgets=[
+ [36,4,.5],[38,4.5,.7],[44,6,.9],[50,7.2,1.2],[54,8,1.6],[43,5,1.4],
+ [62,12,3],[79,16,3.5],[100,22,4],[126,30,5],[185,48,6],[180,43,7],
+ [165,24,5],[230,31,6],[290,40,7],[360,52,8],[440,65,9],[485,71,10]
 ];
 function localRoom(){return (room-1)%roomsPerFloor+1;}
 let roomEnteredAt=0;
@@ -399,8 +400,8 @@ function advanceEntry(dt){
  say(`${floorNames[currentFloor()-1]} · 第 ${localRoom()} 关${suffix}。击败所有敌人。`);
 }
 const gravelFrame=64, prisonerFrame=64, strongPrisonerFrame=85, jesseltonFrame=107, jesseltonFoot=100;
-const prisonHealth={'普通囚犯':60,'囚犯拳手':100,'射手囚犯':60,'强壮囚犯':300,'术士囚犯':80};
-const prisonRoster=Object.keys(prisonHealth);
+const prisonHpFactor={'普通囚犯':1,'囚犯拳手':1.35,'射手囚犯':.85,'强壮囚犯':2.8,'术士囚犯':1.05};
+const prisonRoster=Object.keys(prisonHpFactor);
 // Each row follows the roster's unlock order.
 const prisonGroups=[
  [9], [7,3], [6,3,2], [6,3,2,1], [5,3,3,1,2]
@@ -408,23 +409,24 @@ const prisonGroups=[
 const prisonerAtlasOffsets=new Map(prisonRoster.map((kind,i)=>[kind,i*4*prisonerFrame]));
 function isPrisoner(e){return prisonerAtlasOffsets.has(e.kind);}
 const labRoster=[
- {kind:'军犬',color:'#47424a',attackPeriod:.36,strength:1.5,speed:1.2,blockWeight:1},
- {kind:'弩手',color:'#66534b',hp:90,ranged:true},
- {kind:'盾兵',color:'#777258',hp:450,def:3,speed:.72},
- {kind:'特种炮兵',color:'#974c51',hp:120,ranged:true},
- {kind:'双刀兵',color:'#62575a',hp:400,attack:1.8,speed:1.45}
+ {kind:'军犬',color:'#47424a',attackPeriod:.36,hpFactor:.9,attack:.80,speed:1.2,blockWeight:1},
+ {kind:'弩手',color:'#66534b',hpFactor:1,ranged:true},
+ {kind:'盾兵',color:'#777258',hpFactor:2.4,def:1.8,speed:.72},
+ {kind:'特种炮兵',color:'#974c51',hpFactor:1.2,ranged:true},
+ {kind:'双刀兵',color:'#62575a',hpFactor:1.9,attack:1.3,speed:1.45}
 ];
 const snowGroups=[
  [23], [14,12], [12,12,3], [9,9,5,6], [5,6,8,6,7]
 ];
-const tentacleWarrior={kind:'触手战士',hp:110,color:'#763e43'};
-const tentacleMass={kind:'触手团',hp:35,color:'#aa5556',speed:.8,attack:.55,fixedDefense:500};
-const tentacleMage={kind:'触手法师',hp:90,ranged:true,attack:.65,color:'#a36886'};
-const hatredBearer={kind:'集恨者',hp:180,speed:.9,color:'#9b7652'};
-const supplyCart={kind:'补给车',hp:220,speed:.65,blockWeight:2,color:'#894b48'};
+const tentacleWarrior={kind:'触手战士',hpFactor:1,color:'#763e43'};
+const tentacleMass={kind:'触手团',hpFactor:.28,color:'#aa5556',speed:.8,attack:.55,def:4};
+const tentacleMage={kind:'触手法师',hpFactor:.82,ranged:true,attack:.65,color:'#a36886'};
+const hatredBearer={kind:'集恨者',hpFactor:1.45,speed:.9,color:'#9b7652'};
+const supplyCart={kind:'补给车',hpFactor:1.65,speed:.65,blockWeight:2,color:'#894b48'};
 const supplyBonus={attack:.30,move:.20};
-const slammer={kind:'轰击者',hp:280,speed:.75,attack:1.2,blockWeight:2,color:'#b1a49c'};
+const slammer={kind:'轰击者',hpFactor:2.15,speed:.75,attack:1.2,blockWeight:2,color:'#b1a49c'};
 const slam={radius:38,windup:.65,slow:.30,duration:3,orbSpeed:72};
+const townRoomCounts=[26,29,32,36,40];
 const townSoldiers=[tentacleWarrior,tentacleMage,hatredBearer,supplyCart,slammer];
 const townRoster=[...townSoldiers.map(unit=>unit.kind),...prisonRoster.slice(townSoldiers.length)];
 const hatredBonus={attack:.08,move:.05,rate:.06};
@@ -439,14 +441,14 @@ function updateHatred(e,count){
  e.massCount=count;
 }
 function isTownEnemy(e){return e.kind===slammer.kind||e.kind===supplyCart.kind||e.kind===hatredBearer.kind||e.kind===tentacleMage.kind||e.kind===tentacleWarrior.kind||e.kind===tentacleMass.kind;}
-const hunterBase={isBoss:true,hp:7500,max:7500,attack:36,def:14,speed:68,ranged:false,
+const hunterBase={isBoss:true,hp:8600,max:8600,attack:68,def:9,speed:68,ranged:false,
     attackPeriod:1.45,look:-1,poseClock:0,nextQuarter:3};
-const jesseltonFirst={kind:'杰斯顿',isBoss:true,phase:1,r:22,heavy:true,blockWeight:3,hp:2000,max:2000,attack:18,def:4,
+const jesseltonFirst={kind:'杰斯顿',isBoss:true,phase:1,r:22,heavy:true,blockWeight:3,hp:1200,max:1200,attack:7,def:.5,
    ranged:true,speed:76,attackRange:900,attackPeriod:3.2,cd:2.4,look:1};
-const jesseltonSecond={phase:2,hp:3000,max:3000,ranged:false,speed:76,attack:22,attackPeriod:1.4,cd:1};
+const jesseltonSecond={phase:2,hp:1800,max:1800,ranged:false,speed:76,attack:10,attackPeriod:1.4,cd:1};
 const ducareBase={kind:'杜卡雷',isBoss:true,heavy:true,r:22,blockWeight:3,ranged:true,
- hp:9600,max:9600,attack:54,def:21,speed:64,attackRange:360,attackPeriod:2.7,look:1};
-const ducareSecondHealth=12600;
+ hp:7200,max:7200,attack:94,def:11,speed:64,attackRange:360,attackPeriod:2.7,look:1};
+const ducareSecondHealth=9600;
 const ducareSheets=[1,2].map(phase=>{
  if(typeof Image==='undefined')return null;
  const sheet=createGameImage();sheet.src='assets/actors/ducare-'+phase+'.png';return sheet;
@@ -641,7 +643,7 @@ function spawnEncounter(boss){
  const groups=snow?snowGroups:level.theme==='prison'?prisonGroups:null;
  const counts=groups?.[localRoom()-1];
  const lineup=counts?.flatMap((size,index)=>Array(size).fill(roster[index]));
- const count=lineup?.length??Math.round((boss?6+room:3*(3+room))*.75);
+ const count=lineup?.length??(snow?Math.round((6+room)*.75):townRoomCounts[localRoom()-1]);
  const candidates=level.points.filter(q=>q.x>400&&GVMap.fits(level,q.x,q.y,13));
  let available=candidates.slice();
  for(let i=0;i<count;i++){
@@ -663,15 +665,9 @@ function spawnEncounter(boss){
 function buildEncounterEnemy(spawn,kind,lab,heavy,prisoner,stage){
   const boxer=kind==='囚犯拳手',archer=kind==='射手囚犯',caster=kind==='术士囚犯';
   const strength=boxer?1.3:(lab?.strength??1);
-  const chapter=Math.ceil(stage/roomsPerFloor),step=(stage-1)%roomsPerFloor;
-  const curve=chapterCombatStats[chapter-1];
-  const baseAttack=curve.attack+curve.attackStep*step;
-  const baseDefense=curve.defense+curve.defenseStep*step;
-  let hp=prisonHealth[kind];
-  if(heavy)hp=(210+stage*18)*2;
-  else if(kind==='军犬')hp=prisonHealth['普通囚犯']*strength;
-  else if(!prisoner)hp=chapter===3?3*Math.round(lab.hp*(1+.06*step)):lab.hp;
-  const enemy={x:spawn.x,y:spawn.y,hp,max:hp,attack:baseAttack*strength*(lab?.attack??1),def:lab?.fixedDefense??baseDefense*strength*(lab?.def??1),
+  const [baseHp,baseAttack,baseDefense]=stageBudgets[stage-1];
+  const hp=heavy?hunterBase.max:Math.round(baseHp*(prisonHpFactor[kind]??lab.hpFactor));
+  const enemy={x:spawn.x,y:spawn.y,hp,max:hp,attack:baseAttack*strength*(lab?.attack??1),def:baseDefense*strength*(lab?.def??1),
    kind,color:lab?.color,
    ...(prisoner?{strikes:0,look:1,poseClock:Math.random(),moving:false}:{}),
    blockWeight:heavy?3:(lab?.blockWeight??strength),attackRange:260,speed:heavy?45:(55+stage*3)*(lab?.speed??strength),r:heavy?27:13,
@@ -902,7 +898,10 @@ function refreshShop(){
  p.coins-=price;shopRefreshes++;refreshPressedUntil=shopClock+.23;shopFocus=null;
  merchantRemark('refresh');hud();
 }
-function description(i){const specials={pegasusHelm:'装备天马之枪时额外获得 10 层精准',projection:'失去全部助力，再重新获得相同层数，重新触发助力效果',arm:'每有2层精准，获得1层精准',beacon:'除助力外，层数最高的已激活BUFF增加当前助力层数',mimic:'每有2层助力，获得1层助力',card:'所有普通BUFF各增加已激活普通BUFF的种数',reaction:'对已有异常状态的敌人造成伤害时获得1层精准',field:'持有不退者之盾时，增加后坚守层数翻倍',gas:'敌人受到的异常状态持续时间翻倍',dice:'清空普通BUFF，将失去的正层数总和赋给一个随机普通BUFF',coin:'立刻获得2金币（受远见影响）',armor:'坚守不足10时再获得6层',coupon:'按有效远见层数的一半取整，计入远见加成后收益减半并向下取整',highest:'最高的已激活BUFF +2',equal:'最低的已激活BUFF补至最高',activate:'激活所有零层BUFF，各获得拾取前正层数BUFF的平均层数（向下取整，无正层数时为1层）。获得助力时照常触发加层。'};return Object.entries(i.buffs).map(([n,v])=>`${n} ${v>0?'+':''}${v}`).join('，')+(i.special?(Object.keys(i.buffs).length?'；':'')+specials[i.special]:'');}
+function description(i){const specials={pegasusHelm:'装备天马之枪时额外获得 10 层精准',projection:'失去全部助力，再重新获得相同层数，重新触发助力效果',arm:'每有2层精准，获得1层精准',beacon:'除助力外，层数最高的已激活BUFF增加当前助力层数',mimic:'每有2层助力，获得1层助力',card:'所有普通BUFF各增加已激活普通BUFF的种数',reaction:'对已有异常状态的敌人造成伤害时获得1层精准',field:'持有不退者之盾时，增加后坚守层数翻倍',gas:'敌人受到的异常状态持续时间翻倍',dice:'每局限获一次。清空普通BUFF，将失去的正层数总和赋给一个随机普通BUFF',coin:'立刻获得2金币（受远见影响）',armor:'坚守不足10时再获得6层',coupon:'按有效远见层数的一半取整，计入远见加成后收益减半并向下取整',highest:'最高的已激活BUFF +2',equal:'最低的已激活BUFF补至最高',activate:'每局限获一次。激活所有零层BUFF，各获得拾取前正层数BUFF的平均层数（向下取整，无正层数时为1层）。获得助力时照常触发加层。'};return Object.entries(i.buffs).map(([n,v])=>`${n} ${v>0?'+':''}${v}`).join('，')+(i.special?(Object.keys(i.buffs).length?'；':'')+specials[i.special]:'');}
+function uniqueBadge(item){
+ return item?.uniquePerRun?' <span class="unique-badge" title="每局只能获得一次">独有</span>':'';
+}
 function itemIcon(name){
  return C.illustratedItems.includes(name)?`<img class="gear-icon" src="assets/equipment/${name}.png" width="48" height="48" alt="">`:'';
 }
@@ -939,7 +938,7 @@ function backpack(){
   if(history.length)effects=repeated
    ?`<details><summary>获得时的影响</summary><small>${history.join('<br>')}</small></details>`
    :`<small>获得时的影响<br>${history[0]}</small>`;
-  return `<div class="owned-item">${itemIcon(name)}<div><b>${name}${repeated?' ×'+indices.length:''}</b><div>${item?.description||(item?description(item):'')}</div>${effects}</div></div>`;
+  return `<div class="owned-item">${itemIcon(name)}<div><b>${name}${repeated?' ×'+indices.length:''}${uniqueBadge(item)}</b><div>${item?.description||(item?description(item):'')}</div>${effects}</div></div>`;
  }).join('')||'尚未获得道具';
 }
 function offerPrice(item){return (6+item.tier*4)*(p.tookUnpaidGoods&&!level.unattended?2:1);}
@@ -983,7 +982,7 @@ function buy(index){
  const price=offerPrice(item);
  if(level.unattended){
   mode='unattended-choice';level.pendingPurchase=index;
-  modal(`<div class="unattended-choice"><small>无人摊位</small><h2>${item.name}</h2><p>${description(item)}</p><p>标价 ${price} 金币 · 持有 ${p.coins} 金币</p>
+  modal(`<div class="unattended-choice"><small>无人摊位</small><h2>${item.name}${uniqueBadge(item)}</h2><p>${description(item)}</p><p>标价 ${price} 金币 · 持有 ${p.coins} 金币</p>
    <div class="hall-actions"><button class="hall-accept" onclick="finishUnattendedPurchase('pay')" ${p.coins<price?'disabled':''}>付钱 · ${price} 金币</button>
    <button onclick="finishUnattendedPurchase('take')">不付钱</button><button onclick="finishUnattendedPurchase('cancel')">放回</button></div></div>`);
   $('panel').querySelector?.('button:not(:disabled)')?.focus();return;
@@ -1045,7 +1044,7 @@ function updateShopPrompt(){
  switch(station.kind){
   case 'goods':{
    const item=offers[station.index];
-   title=item?item.name:'已售出';
+   title=item?item.name+uniqueBadge(item):'已售出';
    if(item){
     details='<section class="shop-item-details" aria-label="装备效果"><div>稀有度 '+item.tier+' · '+(item.description||description(item))+'</div><small>'+previewText(item)+'</small></section>';
     action=(level.unattended?'E / 互动取货':p.coins<offerPrice(item)?'金币不足':'E / 互动购买')+' · '+offerPrice(item)+' 金币';
@@ -1092,7 +1091,7 @@ function updateShop(dt){
 function pauseBuffs(){
  const s=C.stats(p), b=factions.effective(p), fmt=n=>Number(n.toFixed(2));
  const effects={
-  精准:`当前攻击力 ${fmt(s.attack)}`,
+  精准:`攻击力 ${s.precisionPercent>=0?'+':''}${fmt(s.precisionPercent)}%（前 24 层每层 2%，之后收益递减），当前攻击力 ${fmt(s.attack)}`,
   迅捷:`移速 ×${fmt(s.moveMultiplier)}（200 层达到 ×2.5），冲刺充能 ${fmt(s.cooldown)} 秒`,
   灵巧:`基础攻击间隔 ${fmt(s.rate)} 秒`,
   坚守:`生命上限 ${Math.ceil(s.max)}`,
@@ -1123,7 +1122,7 @@ function dropLoot(origin,baseCoins,withItem){
   const angle=direction+(i+Math.random()*.4)*Math.PI*2/count;
   coins.push({...scatter(origin,angle),phase:'drop',value:Math.floor(total/count)+(i<total%count?1:0)});
  }
- if(withItem)groundItems.push({...scatter(origin,direction+Math.PI),item:C.lootItem(p,Math.random,currentFloor())});
+ if(withItem)groundItems.push({...scatter(origin,direction+Math.PI),item:C.lootItem(p,Math.random,currentFloor(),groundItems.map(drop=>drop.item.name))});
 }
 const deathFlightSteps=80,deathFlightDuration=.64,deathFlightDistance=210;
 function advanceDeathFlight(body){
@@ -1143,7 +1142,7 @@ function advanceDeathFlight(body){
 }
 function clearCombatRoom(){
  if(cleared||mode!=='play'||level.finalArena)return;
- cleared=true;captureRunEvent('stage_completed');bullets=[];C.reward(p,8);
+ cleared=true;captureRunEvent('stage_completed');bullets=[];C.reward(p,room===1?18:8);
  const boss=localRoom()===roomsPerFloor;
  let message=boss?'首领已击败！从出口返回罗德岛休息舱。':'区域肃清！墙边出口按 E 进入商店。';
  if(p.weapon===C.ursusSword.name){
@@ -1299,7 +1298,7 @@ function showLootPreview(){
  panel.hidden=!drop;
  if(!drop)return;
  const item=drop.item;
- const html=`<strong>${item.name}</strong><div>${description(item)}</div><small>${previewText(item)}</small><b>E / 互动拾取</b>`;
+ const html=`<strong>${item.name}${uniqueBadge(item)}</strong><div>${description(item)}</div><small>${previewText(item)}</small><b>E / 互动拾取</b>`;
  if(panel.innerHTML!==html)panel.innerHTML=html;
  const field=canvas.getBoundingClientRect();
  const view=cameraView(),anchor=screenPoint(Math.round(drop.x),Math.round(drop.y),field,view);
@@ -2088,7 +2087,7 @@ function drawLungeDust(s){
  }
  ctx.restore();
 }
-const rushSpikeSpacing=32,rushSpikeRadius=7,rushSpikeDamage=12;
+const rushSpikeSpacing=32,rushSpikeRadius=7,rushSpikeDamage=6;
 const rushSpikeRise=.18,rushSpikeEnd=rushSpikeRise+3,rushSpikeLife=rushSpikeEnd+.24;
 const jesseltonRushCount=5;
 function rushWindup(remaining){return remaining===jesseltonRushCount?.68:.44;}
@@ -3997,7 +3996,7 @@ function launchSummonedDrone(e){
  const drone={...e.summonPoint,startX:view.x-32,startY:view.y+view.height*.2,calledAt:elapsed,arrivesAt:elapsed+1.2};
  e.summonPoint=null;
  if(e.droneType==='heal')healingDrones.push({...drone,nextHeal:1});
- else bombDrones.push({...drone,nextBomb:1,attack:factions.enemyAttack(e)*.75});
+ else bombDrones.push({...drone,nextBomb:1,attack:factions.enemyAttack(e)*.7});
 }
 function updateHealingDrones(){
  for(const drone of healingDrones){

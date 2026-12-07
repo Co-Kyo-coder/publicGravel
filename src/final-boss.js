@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 
-const armor=14, exposedArmor=2;
+const armor=11, exposedArmor=2;
 const openingPattern=['charge','impact','barrage','spin','flank'];
 const overdrivePattern=['doubleCharge','barrage','spin','flank','impact','charge'];
 const defaultBounds={left:200,right:760,top:120,bottom:480};
@@ -12,7 +12,7 @@ const previousPositions=new WeakMap();
 function create(x,y){
  return {
   kind:'暴躁铁皮',isBoss:true,heavy:true,x,y,r:25,blockWeight:3,look:1,
-  hp:7200,max:7200,attack:46,def:armor,speed:62,ranged:false,attackPeriod:2.8,
+  hp:13000,max:13000,attack:48,def:armor,speed:62,ranged:false,attackPeriod:2.8,
   final:{phase:1,action:'ready',clock:0,time:0,duration:.30,step:0,
    bounds:defaultBounds,lane:null,marks:[],chainLeg:0,flankPass:0,flankTotal:0,hits:new Set(),
    barrage:null,shots:[],rotor:null,spinApproach:null,departure:null}
