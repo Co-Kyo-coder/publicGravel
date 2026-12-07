@@ -33,6 +33,7 @@ const GVAssets = (() => {
   }
 
   async function prepare() {
+    if(typeof GVTelemetry!=='undefined')GVTelemetry.record('load_started',{});
     const label = document.getElementById('loading-status');
     const bar = document.getElementById('loading-progress');
     const retry = document.getElementById('loading-retry');
@@ -69,8 +70,10 @@ const GVAssets = (() => {
       window.removeEventListener('error', recordError, true);
       ready = true;
       showTitleScreen();
+      if(typeof GVTelemetry!=='undefined')GVTelemetry.record('load_ready',{});
     } catch (error) {
       ready = false;
+      if(typeof GVTelemetry!=='undefined')GVTelemetry.record('load_failed',{component:'assets',resource:/\.(?:png|webp|js|css|woff2?)(?:[?#]|$)/i.test(error.message)?error.message.split(/[?#]/)[0].split('/').pop().slice(0,100):'unknown'});
       const file = error.message.split('/').pop();
       label.textContent = '加载失败，请重新加载。' + (file ? '　' + decodeURI(file) : '');
       retry.hidden = false;

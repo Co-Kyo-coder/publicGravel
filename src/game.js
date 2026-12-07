@@ -154,7 +154,7 @@ function coreSummary(){
 const hallWeapons={
  萨尔贡:{weapon:C.pulseDevice.name,owned:'hasPulseDevice',talks:'pulseTalks',
   line:'修咖啡炉时多绕了一组线圈。给你，砾小姐。试的时候，把杯子放远一点。',
-  effect:`每 ${C.pulseDevice.interval} 秒发射一次电流，基础伤害 ${C.pulseDevice.damage}。一次最多命中 ${C.pulseDevice.targets} 个敌人，每次弹跳保留 ${C.pulseDevice.retention*100}% 伤害。每个目标减速 ${C.pulseDevice.slowAmount*100}%，持续 ${C.pulseDevice.slowTime} 秒。装备时，每击杀一名站在流沙上的敌人，获得 1 层萨尔贡。`},
+  effect:`每 ${C.pulseDevice.interval} 秒发射一次电流，基础伤害 ${C.pulseDevice.damage}。一次最多命中 ${C.pulseDevice.targets} 个敌人，每次弹跳保留 ${C.pulseDevice.retention*100}% 伤害。每个命中的目标停顿 ${C.pulseDevice.stunTime} 秒。装备时，每击杀一名站在流沙上的敌人，获得 1 层萨尔贡。`},
  谢拉格:{weapon:'圣铃',owned:'hasBell',talks:'bellTalks',
   line:'我是偷偷跑出来的，这个借给你，你不要告诉其他人呀',
   effect:'圣铃的环形冲击造成范围伤害，每个目标有 50% 概率受到寒冷。谢拉格核心独立判定，两者同时触发可直接冻结目标。用圣铃击杀冻结敌人可获得一层谢拉格。'},
@@ -239,7 +239,7 @@ function talkToDelegate(station){
   if(!p[gift.owned]){
    p[gift.talks]=(p[gift.talks]||0)+1;
    if(p[gift.talks]>=3){
-    p[gift.owned]=true;p.weapon=gift.weapon;line=gift.line;
+    p[gift.owned]=true;p.weapon=gift.weapon;captureRunEvent('weapon_equipped');line=gift.line;
     hallSpeaker={...station,line};hud();
    }
   }
@@ -265,7 +265,7 @@ function talkToDelegate(station){
 function switchHallWeapon(){
  const gift=hallWeapons[hallSpeaker?.name];
  if(mode!=='dialogue'||!gift||!p[gift.owned]||!factions.rank(p,hallSpeaker.name))return;
- p.weapon=p.weapon===gift.weapon?'双刀':gift.weapon;
+ p.weapon=p.weapon===gift.weapon?'双刀':gift.weapon;captureRunEvent('weapon_equipped');
  closeHallDialogue();hud();say('已装备'+p.weapon);
 }
 function closeHallDialogue(){
@@ -281,26 +281,35 @@ function confirmHallCore(){
  const gift=hallWeapons[name];
  if(gift&&factions.rank(p,name)===1)p[gift.talks]=1;
  level.selectedCore=name;
+ captureRunEvent('core_selected',{core:name});
  closeHallDialogue();hud();
  say(`已${factions.rank(p,name)===2?'进阶':'获得'}${name}核心 · 可继续休整，或从北侧舱门离开`);
 }
 function playRouteStory(chapter,onFinish){
  mode='story';keys={};resetStick();close();$('loot-preview').hidden=true;
- GVStory.play(chapter,()=>{last=0;onFinish();});
+ GVStory.play(chapter,()=>{last=0;captureRunEvent('story_finished',{chapter});onFinish();});
 }
-let analyticsRunId=null;
+let analyticsRunId=null,runSequence=0,phaseStarted=0,pauseStarted=null,pausedMs=0;
+function beginTimedPhase(){
+ phaseStarted=Date.now();pauseStarted=null;pausedMs=0;
+}
+function phaseTimes(){
+ const now=Date.now(),paused=pausedMs+(pauseStarted===null?0:now-pauseStarted);
+ return {phase_elapsed_ms:now-phaseStarted,paused_ms:paused};
+}
 function captureRunEvent(event,properties={}){
  if(!analyticsRunId)return;
- const body=JSON.stringify({
-  api_key:'phc_oVu8tNF8bJTLBS4S7DhqhR83qDd5hD4GhmtZMYQ2nSod',
-  distinct_id:analyticsRunId,event,timestamp:new Date().toISOString(),
-  properties:{run_id:analyticsRunId,stage_number:room,$process_person_profile:false,...properties}
- });
- // A blocked analytics request must never delay room entry or the next run.
- void fetch('https://us.i.posthog.com/i/v0/e/',{
-  method:'POST',headers:{'Content-Type':'application/json'},body,
-  credentials:'omit',referrerPolicy:'no-referrer',keepalive:true
- }).catch(()=>{});
+ GVTelemetry.record(event,{run_id:analyticsRunId,event_sequence:++runSequence,stage_number:room,
+  screen:mode,weapon:p?.weapon,...phaseTimes(),...properties});
+ if(event==='run_ended')analyticsRunId=null;
+}
+window.addEventListener('pagehide',event=>{
+ if(!event.persisted)captureRunEvent('run_ended',{outcome:'unknown',reason:'page_left'});
+});
+function quitRun(){
+ if(mode!=='pause'||!window.confirm('结束本局并返回标题？'))return;
+ captureRunEvent('run_ended',{outcome:'quit',reason:'confirmed_exit'});
+ window.location.reload();
 }
 function captureStageEntry(){
  if(!analyticsRunId)return;
@@ -326,8 +335,9 @@ function start(firstRoom,enhanced=false){
   p.hp=C.stats(p).max;
  }
  room=firstRoom-1;elapsed=0;enemies=[];coins=[];groundItems=[];sparks=[];bullets=[];p.x=110;p.y=300;
- analyticsRunId=opening&&window.location?.protocol==='https:'&&typeof fetch==='function'
+ analyticsRunId=opening&&typeof GVTelemetry!=='undefined'&&window.location?.protocol==='https:'&&typeof fetch==='function'
   ?window.crypto?.randomUUID?.():null;
+ runSequence=0;beginTimedPhase();
  captureRunEvent('run_started');
  const departure=()=>enterHall(true);
  if(opening)playRouteStory(0,departure);else departure();
@@ -339,12 +349,16 @@ const totalRooms=roomsPerFloor*floorNames.length;
 // Base stats in the first room of each chapter and the increase per subsequent room.
 const chapterCombatStats=[
  {attack:9,attackStep:1.5,defense:.7,defenseStep:.7},
- {attack:24,attackStep:2.4,defense:7,defenseStep:1},
- {attack:37,attackStep:1.2,defense:12.5,defenseStep:.55}
+ {attack:25,attackStep:2.4,defense:7,defenseStep:1},
+ {attack:56,attackStep:1.2,defense:18,defenseStep:.55}
 ];
 function localRoom(){return (room-1)%roomsPerFloor+1;}
 let roomEnteredAt=0;
-function next(){if(inMarket())enterRoom();}
+function next(){
+ if(!inMarket())return;
+ captureRunEvent('selection_finished',{area:mode,selected_core:level.selectedCore||null});
+ enterRoom();
+}
 function onLinkStart(){} // Reserved for link effects.
 function enterRoom(){
  setShopControls(false);
@@ -360,7 +374,7 @@ function enterRoom(){
  mode='entry';entryTime=0;p.x=level.entry.x;p.y=level.entry.wallY+24;
  secret=!arena;
  spawnEncounter(localRoom()===roomsPerFloor);
- captureStageEntry();
+ beginTimedPhase();captureStageEntry();
  say('');close();hud();
 }
 function prepareCombat(){
@@ -404,7 +418,7 @@ const snowGroups=[
  [23], [14,12], [12,12,3], [9,9,5,6], [5,6,8,6,7]
 ];
 const tentacleWarrior={kind:'触手战士',hp:110,color:'#763e43'};
-const tentacleMass={kind:'触手团',hp:35,color:'#aa5556',speed:.8,attack:.55,def:.45};
+const tentacleMass={kind:'触手团',hp:35,color:'#aa5556',speed:.8,attack:.55,fixedDefense:500};
 const tentacleMage={kind:'触手法师',hp:90,ranged:true,attack:.65,color:'#a36886'};
 const hatredBearer={kind:'集恨者',hp:180,speed:.9,color:'#9b7652'};
 const supplyCart={kind:'补给车',hp:220,speed:.65,blockWeight:2,color:'#894b48'};
@@ -425,13 +439,14 @@ function updateHatred(e,count){
  e.massCount=count;
 }
 function isTownEnemy(e){return e.kind===slammer.kind||e.kind===supplyCart.kind||e.kind===hatredBearer.kind||e.kind===tentacleMage.kind||e.kind===tentacleWarrior.kind||e.kind===tentacleMass.kind;}
-const hunterBase={isBoss:true,hp:6400,max:6400,attack:36,def:14,speed:68,ranged:false,
+const hunterBase={isBoss:true,hp:7500,max:7500,attack:36,def:14,speed:68,ranged:false,
     attackPeriod:1.45,look:-1,poseClock:0,nextQuarter:3};
 const jesseltonFirst={kind:'杰斯顿',isBoss:true,phase:1,r:22,heavy:true,blockWeight:3,hp:2000,max:2000,attack:18,def:4,
    ranged:true,speed:76,attackRange:900,attackPeriod:3.2,cd:2.4,look:1};
 const jesseltonSecond={phase:2,hp:3000,max:3000,ranged:false,speed:76,attack:22,attackPeriod:1.4,cd:1};
 const ducareBase={kind:'杜卡雷',isBoss:true,heavy:true,r:22,blockWeight:3,ranged:true,
- hp:3200,max:3200,attack:43,def:16,speed:64,attackRange:360,attackPeriod:2.7,look:1};
+ hp:9600,max:9600,attack:54,def:21,speed:64,attackRange:360,attackPeriod:2.7,look:1};
+const ducareSecondHealth=12600;
 const ducareSheets=[1,2].map(phase=>{
  if(typeof Image==='undefined')return null;
  const sheet=createGameImage();sheet.src='assets/actors/ducare-'+phase+'.png';return sheet;
@@ -480,7 +495,7 @@ function hitBloodProjectile(b,unit){
  if(landing){b.bloodSword.shifted=true;e.x=landing.x;e.y=landing.y;}
 }
 function bloodTransition(e){
- e.bloodPhase=2;e.hp=e.max=4200;e.invulnerableUntil=elapsed+bloodTransitionDuration;
+ e.bloodPhase=2;e.hp=e.max=ducareSecondHealth;e.invulnerableUntil=elapsed+bloodTransitionDuration;
  for(const cloud of e.clouds)cloud.expires=elapsed;
  updateBloodFields(e,[]);
  e.drops=[];e.status=null;e.ringsLeft=0;e.volleyAt=Infinity;
@@ -655,8 +670,8 @@ function buildEncounterEnemy(spawn,kind,lab,heavy,prisoner,stage){
   let hp=prisonHealth[kind];
   if(heavy)hp=(210+stage*18)*2;
   else if(kind==='军犬')hp=prisonHealth['普通囚犯']*strength;
-  else if(!prisoner)hp=chapter===3?Math.round(lab.hp*(1+.06*step)):lab.hp;
-  const enemy={x:spawn.x,y:spawn.y,hp,max:hp,attack:baseAttack*strength*(lab?.attack??1),def:baseDefense*strength*(lab?.def??1),
+  else if(!prisoner)hp=chapter===3?3*Math.round(lab.hp*(1+.06*step)):lab.hp;
+  const enemy={x:spawn.x,y:spawn.y,hp,max:hp,attack:baseAttack*strength*(lab?.attack??1),def:lab?.fixedDefense??baseDefense*strength*(lab?.def??1),
    kind,color:lab?.color,
    ...(prisoner?{strikes:0,look:1,poseClock:Math.random(),moving:false}:{}),
    blockWeight:heavy?3:(lab?.blockWeight??strength),attackRange:260,speed:heavy?45:(55+stage*3)*(lab?.speed??strength),r:heavy?27:13,
@@ -861,6 +876,7 @@ function enterHall(departure=false){
 function inMarket(){return mode==='shop'||mode==='hall';}
 function enterMarket(map){
  level=map;mode=level.hall?'hall':'shop';hallSpeaker=null;
+ beginTimedPhase();captureRunEvent(level.hall?'hall_entered':'shop_entered');
  p.battle.dashBoostRemaining=0;shopRefreshes=0;refreshPressedUntil=0;shopClock=0;shopFocus=null;
  offers=C.shop(p,Math.random,Math.max(1,currentFloor()));
  if(p.timepieceDue&&!level.unattended){
@@ -1127,7 +1143,7 @@ function advanceDeathFlight(body){
 }
 function clearCombatRoom(){
  if(cleared||mode!=='play'||level.finalArena)return;
- cleared=true;bullets=[];C.reward(p,8);
+ cleared=true;captureRunEvent('stage_completed');bullets=[];C.reward(p,8);
  const boss=localRoom()===roomsPerFloor;
  let message=boss?'首领已击败！从出口返回罗德岛休息舱。':'区域肃清！墙边出口按 E 进入商店。';
  if(p.weapon===C.ursusSword.name){
@@ -1381,9 +1397,11 @@ function drawCoins(view){
 function canPause(){return mode==='play'||mode==='entry'||inMarket();}
 function pause(){
  if(canPause()){
+  pauseStarted=Date.now();captureRunEvent('pause_started');
   const resume=level.hall?'返回休息舱':level.shop?'返回商店':'返回战斗';
-  mode='pause';modal(`<h2>暂停 / 本局构筑</h2><p>${coreSummary()}</p>${Object.keys(p.cores).map(n=>'<div>'+n+' · '+factions.describe(p,n).slice(0,p.cores[n]).join(' ')+'</div>').join('')}<p>${$('stats').textContent}</p><div class="pause-buffs">${pauseBuffs()}</div><h3>背包</h3><div class="backpack">${backpack()}</div><button onclick="openBestiary()">怪物图鉴</button> <button onclick="pause()">${resume}</button>`);
+  mode='pause';modal(`<h2>暂停 / 本局构筑</h2><p>${coreSummary()}</p>${Object.keys(p.cores).map(n=>'<div>'+n+' · '+factions.describe(p,n).slice(0,p.cores[n]).join(' ')+'</div>').join('')}<p>${$('stats').textContent}</p><div class="pause-buffs">${pauseBuffs()}</div><h3>背包</h3><div class="backpack">${backpack()}</div><button onclick="openBestiary()">怪物图鉴</button> <button onclick="pause()">${resume}</button> <button onclick="quitRun()">结束本局</button>`);
  }else if(mode==='pause'){
+  if(pauseStarted!==null){pausedMs+=Date.now()-pauseStarted;pauseStarted=null;captureRunEvent('pause_finished');}
   mode=level.hall?'hall':level.shop?'shop':entryTime===null?'play':'entry';shopFocus=null;close();
  }
 }
@@ -1967,8 +1985,7 @@ function playerHit(enemy,power,world,impactAt,angle,source,damageScale=1){
  }
  factions.hit(p,enemy,world);
  if(source===C.pulseDevice.name){
-  enemy.status.slow=C.pulseDevice.slowTime;
-  enemy.status.slowAmount=C.pulseDevice.slowAmount;
+  enemy.status.stun=Math.max(enemy.status.stun||0,C.pulseDevice.stunTime);
  }
  const before=enemy.hp;
  const applied=takeEnemyDamage(enemy,damage);
@@ -4690,26 +4707,33 @@ function drawRevivalTitle(t){
  const w=canvas.width,h=canvas.height,base=Math.max(2,Math.floor(Math.min(w/100,h/74)));
  const cx=Math.round(w/2),cy=Math.round(h*.26)-5*base;
  const x=-Math.round(GVShopFont.width('不屈',12)/2);
- let zoom=base;
- ctx.save();ctx.setTransform(1,0,0,1,0,0);
- if(!revivalMotionPreference?.matches){
-  const flash=.18*(1-transitionEase(0,.19,t));
-  if(flash){ctx.fillStyle='rgba(220,249,255,'+flash+')';ctx.fillRect(0,0,w,h);}
-  // A hard first beat, a brief compression, then a smaller returning beat.
-  const strike=transitionEase(0,.09,t)-transitionEase(.09,.25,t);
-  const recoil=transitionEase(.12,.24,t)-transitionEase(.24,.33,t);
-  const rebound=transitionEase(.30,.40,t)-transitionEase(.40,.58,t);
-  zoom=Math.max(1,Math.round(base*(1-.2*(1-transitionEase(0,.09,t))+.58*strike-.14*recoil+.30*rebound)));
-  if(t>=.09&&t<.37){
-   const travel=(t-.09)/.28;
-   const echo=Math.round(base*(1.58+.65*travel));
-   ctx.setTransform(echo,0,0,echo,cx,cy);ctx.globalAlpha=.26*(1-travel)**2;
-   GVShopFont.draw(ctx,'不屈',x,5,12,'#8ad5e1');
+ ctx.save();ctx.setTransform(base,0,0,base,cx,cy);
+ const animate=!revivalMotionPreference?.matches;
+ const flash=animate?1-transitionEase(.04,.19,t):0;
+ if(animate&&t>.055&&t<.67){
+  const travel=transitionEase(.055,.67,t);
+  const reach=Math.min(48,w/(2*base)-Math.abs(x)-2);
+  // Three staggered pixel streaks detach from either edge of the lettering.
+  for(const [row,offset,length] of [[0,0,16],[-3,4,9],[3,7,6]]){
+   const head=Math.abs(x)+Math.round(reach*travel)-offset;
+   const span=Math.max(1,Math.round(length*(1-travel)));
+   const inner=Math.max(0,head-span);
+   ctx.globalAlpha=(1-travel)*fade;
+   ctx.fillStyle='#69c9e1';
+   ctx.fillRect(inner,row,head-inner,1);ctx.fillRect(-head,row,head-inner,1);
+   ctx.fillStyle='#e2ffff';
+   ctx.fillRect(head-2,row,2,1);ctx.fillRect(-head,row,2,1);
   }
  }
- ctx.setTransform(zoom,0,0,zoom,cx,cy);ctx.globalAlpha=fade;
+ ctx.globalAlpha=fade;
  GVShopFont.draw(ctx,'不屈',x+1,6,12,'#377c92');
- GVShopFont.draw(ctx,'不屈',x,5,12,'#f2fdff');
+ if(flash>0){
+  ctx.globalAlpha=.85*flash;
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])
+   GVShopFont.draw(ctx,'不屈',x+dx,5+dy,12,'#d9ffff');
+ }
+ ctx.globalAlpha=fade;
+ GVShopFont.draw(ctx,'不屈',x,5,12,flash>.5?'#ffffff':'#f2fdff');
  ctx.restore();
 }
 
@@ -4936,19 +4960,12 @@ function drawRoomTitle(){
  ctx.fillStyle=ink;ctx.fillText(label,0,0);
  ctx.restore();
 }
-function debugRoomPicker(){
- const groups=floorNames.map((floor,index)=>{
-  const options=Array.from({length:roomsPerFloor},(_,i)=>{
-   const stage=i+1,roomNumber=index*roomsPerFloor+stage;
-   const boss=stage===roomsPerFloor?' · '+['杰斯顿',bladeName,'杜卡雷'][index]:'';
-   return `<option value="${roomNumber}">${floor} ${index+1}-${stage}${boss}</option>`;
-  });
-  return `<optgroup label="${floor}">${options.join('')}</optgroup>`;
- });
- return `<details><summary>Debug 选关</summary><select id="debug-room" aria-label="起始关卡">${groups.join('')}</select> <label><input type="checkbox" id="debug-enhanced"> 加强（全 BUFF 30 层）</label> <button onclick="start(Number(document.getElementById('debug-room').value),document.getElementById('debug-enhanced').checked)">从此关开始</button> <button onclick="startFinalPractice()">真结局首领练习</button></details>`;
-}
-document.addEventListener('visibilitychange',()=>{last=0;});
+document.addEventListener('visibilitychange',()=>{last=0;captureRunEvent(document.hidden?'page_hidden':'page_visible');});
 function frame(now){
+ try{advanceFrame(now);}
+ catch(error){captureRunEvent('run_ended',{outcome:'interrupted',reason:'frame_error'});throw error;}
+}
+function advanceFrame(now){
  const rawDt=last?Math.max(0,(now-last)/1000):0;
  last=now;
  const dt=Math.min(.035,rawDt);
@@ -4961,7 +4978,17 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 function showTitleScreen(){
- modal('<small>罗德岛陆行舰</small><h2>砾的复仇</h2><p>开场后，从罗德岛休息舱前往监狱，穿过冰原，进入伦蒂尼姆。击败敌人、购买道具、叠加BUFF，完成十八场战斗。</p><p>靠近敌人交替突刺。电脑 WASD 移动、空格冲刺、E 互动；手机使用摇杆、冲刺和互动按钮。清场后前往墙边出口。死亡后重新开始，休息舱的摇篮升级永久保留。</p><button onclick="start()">开始突围 →</button> <button onclick="openBestiary()">怪物图鉴</button>'+debugRoomPicker());
+ modal(`<section class="title-menu" aria-labelledby="game-title">
+  <div class="title-art" aria-hidden="true"></div>
+  <div class="title-content">
+   <h1 id="game-title"><span lang="en" aria-hidden="true">GRAVEL’S VENGEANCE</span>砾的复仇</h1>
+   <nav aria-label="主菜单">
+    <button class="title-start" onclick="start()">开始突围 <span aria-hidden="true">▸</span></button>
+    <button class="title-archive" onclick="openBestiary()">怪物图鉴</button>
+   </nav>
+   ${window.GVDevMenu?.()??''}
+  </div>
+ </section>`);
  requestAnimationFrame(frame);
 }
 

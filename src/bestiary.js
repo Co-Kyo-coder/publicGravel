@@ -101,7 +101,7 @@ function archiveStats(index,stage,form,action=0){
    [heal?'单次治疗':'单次伤害',heal?healFraction*100+'% 最大生命':'召唤者攻击 × 0.75']];
  }
  let e;
- if(kind===ducareBase.kind)e={...ducareBase,bloodPhase:form+1,max:form?4200:ducareBase.max};
+ if(kind===ducareBase.kind)e={...ducareBase,bloodPhase:form+1,max:form?ducareSecondHealth:ducareBase.max};
  else if(index===5)e={...jesseltonFirst,...(form?jesseltonSecond:{})};
  else{
   e=buildEncounterEnemy({x:0,y:0},kind,[...labRoster,...townSoldiers,tentacleMass].find(item=>item.kind===kind),index===11,index<5,stage);

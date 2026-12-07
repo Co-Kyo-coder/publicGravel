@@ -250,3 +250,33 @@ section:has(#touch-controls.final-combat) #game:focus{outline:none}
 #loading-progress::-moz-progress-bar{background:#e8bf72}
 #loading-retry:not([hidden]){margin-top:16px}
 #loading-retry[hidden]{display:none}
+
+/* Isolate the title screen from the shared in-game dialogue panel. */
+#overlay:has(.title-menu){background:#18121b;backdrop-filter:none}
+#overlay:has(.title-menu) #panel{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;box-shadow:none;background:none}
+.title-menu{position:relative;isolation:isolate;min-height:100%;display:grid;align-items:center;overflow:hidden;background:#1b1420;color:#ffedcd}
+.title-art{position:absolute;z-index:-2;right:0;top:50%;width:max(73vw,112dvh);aspect-ratio:246/164;transform:translateY(-50%);background:url("assets/story/comic.png") 50% 74.13793% / 102.43902% 241.46341% no-repeat;image-rendering:pixelated}
+.title-menu::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#18121c 3%,#211522fa 23%,#241723db 35%,#25162248 54%,transparent 73%),linear-gradient(0deg,#1c111dbd,transparent 30%,transparent 86%,#26152166)}
+.title-content{width:min(31em,85%);margin:0 0 0 clamp(22px,7vw,120px);padding:clamp(18px,5vh,90px) 0}
+.title-content h1{margin:0 0 clamp(22px,7vh,68px);font-size:clamp(42px,6.8vw,108px);line-height:1.17;letter-spacing:.025em;white-space:nowrap;font-weight:normal;text-shadow:4px 4px #713b48}
+.title-content h1 span{display:block;color:#f4ac89;font:normal clamp(11px,1.2vw,18px)/1.6 var(--ui-font);letter-spacing:.18em;text-shadow:none}
+.title-content h1::after{display:block;content:"";margin-top:12px;width:1em;height:5px;background:#ec886b;box-shadow:8px 0 #824654}
+.title-content nav{display:grid;gap:10px;width:clamp(180px,22vw,310px)}
+.title-content nav button{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 16px;text-align:left;border:1px solid #ab7884;border-left:4px solid #c98891;background:#30212cee;color:#ffdfbd;box-shadow:3px 3px #110d15;font-size:clamp(16px,1.5vw,23px)}
+.title-content nav .title-start{background:#efba94;border-color:#ffe0b5;color:#2b1924}
+.title-content nav button:hover,.title-content nav button:focus-visible{background:#ffe1be;color:#331e2b;outline:2px solid #ffccaf;outline-offset:3px}
+.title-content details{margin-top:18px;color:#e6bbb5;width:fit-content;max-width:100%;font-size:14px}
+.title-content summary{cursor:pointer;padding:8px 0}
+.title-content details[open]{background:#211723f2;padding:0 12px 10px}
+.title-content details button,.title-content select{margin:4px 0}
+@media(orientation:portrait){
+ .title-menu{align-items:end}
+ .title-art{top:0;right:0;width:100%;transform:none}
+ .title-menu::before{background:linear-gradient(to bottom,transparent 28vw,#21152244 48vw,#1b1420 69vw)}
+ .title-content{padding-top:52vw;padding-bottom:7dvh}
+}
+@media(max-height:440px) and (orientation:landscape){
+ .title-content{padding:12px 0}
+ .title-content h1{margin-bottom:16px;font-size:42px}
+ .title-content details{margin-top:4px}
+}

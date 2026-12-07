@@ -5,7 +5,7 @@ const items=[['坚守盾牌',1,{坚守:2}],['盟约硬币',1,{远见:2}],['虹�
 const apprenticeStaff=Object.freeze({name:'莱塔尼亚见习施术单元',damage:48,interval:1.6,range:240,circleWeight:4});
 const iberianKnife=Object.freeze({name:'伊比利亚骨刺刀',damage:6,interval:.16,range:64,arcDegrees:140});
 const ursusSword=Object.freeze({name:'乌萨斯仪杖剑',damage:44,interval:1.4,range:82,arcDegrees:150});
-const pulseDevice=Object.freeze({name:'简易电流脉冲装置',damage:3,interval:.12,range:200,jumpRange:100,targets:4,retention:.8,slowAmount:.3,slowTime:.08});
+const pulseDevice=Object.freeze({name:'简易电流脉冲装置',damage:3,interval:.12,range:200,jumpRange:100,targets:4,retention:.8,stunTime:.08});
 const weaponAttacks={
  双刀:{damage:16,interval:.32},圣铃:{damage:16,interval:1/1.5},天马之枪:{damage:20,interval:1.4},
  [apprenticeStaff.name]:apprenticeStaff,[iberianKnife.name]:iberianKnife,[ursusSword.name]:ursusSword,[pulseDevice.name]:pulseDevice
