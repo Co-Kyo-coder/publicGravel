@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 
-const armor=11, exposedArmor=2;
+const armor=32, exposedArmor=6;
 const openingPattern=['charge','impact','barrage','spin','flank'];
 const overdrivePattern=['doubleCharge','barrage','spin','flank','impact','charge'];
 const defaultBounds={left:200,right:760,top:120,bottom:480};

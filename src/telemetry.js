@@ -32,7 +32,7 @@ const GVTelemetry = (() => {
   const uuid=id(),body=JSON.stringify({
    api_key:'phc_oVu8tNF8bJTLBS4S7DhqhR83qDd5hD4GhmtZMYQ2nSod',
    uuid,distinct_id:playerId(),event,timestamp:new Date().toISOString(),
-   properties:{...properties,page_id:pageId,game_version:'2026-12-07.5',telemetry_version:2,$insert_id:uuid,$process_person_profile:false}
+   properties:{...properties,page_id:pageId,game_version:'2026-12-08.2',telemetry_version:2,$insert_id:uuid,$process_person_profile:false}
   });
   pending.set(uuid,body);
   storage(s=>s.setItem(prefix+uuid,body));

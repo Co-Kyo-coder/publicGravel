@@ -33,11 +33,8 @@ function buffPower(stacks){
 }
 const weakenDuration=3;
 function weakenPercent(p){return buffPower(p.buffs.奥数);}
-function weakenedStatFactor(e){
- return e.status?.weaken>0?1-e.status.weakenPercent/100:1;
-}
-function enemyAttack(e){return e.attack*weakenedStatFactor(e);}
-function enemyDefense(e){return e.def*weakenedStatFactor(e);}
+function enemyAttack(e){return e.attack;}
+function enemyDefense(e){return e.status?.weaken>0?e.def*(1-e.status.weakenPercent/100):e.def;}
 function effective(p){
  const b={...p.buffs},u=layers(p,'乌萨斯');
  for(const n of ['坚守','精准','灵巧','聚合'])b[n]+=u;
@@ -71,8 +68,9 @@ function movement(e){
 }
 function multiplier(p,e){
  const s=e.status;
- if(!rank(p,'谢拉格')||!(s?.cold>0||s?.freeze>0))return 1;
- return coldDamageMultiplier(layers(p,'谢拉格'));
+ const vulnerability=s?.weaken>0?1+(s.vulnerabilityPercent??0)/100:1;
+ if(!rank(p,'谢拉格')||!(s?.cold>0||s?.freeze>0))return vulnerability;
+ return vulnerability*coldDamageMultiplier(layers(p,'谢拉格'));
 }
 function coldDamageMultiplier(stacks){return 1.25+.005*stacks;}
 function coldChance(stacks){return Math.min(1,.3+.001*stacks);}
@@ -119,7 +117,9 @@ function applyCold(e,stacks=0){
 function hit(p,e,w){
  const s=status(e);
  const percent=weakenPercent(p);
- if(percent>0){s.weaken=weakenDuration;s.weakenPercent=percent;}
+ if(percent>0){
+  s.weaken=weakenDuration;s.weakenPercent=percent;s.vulnerabilityPercent=p.buffs.奥数;
+ }
  if(rank(p,'谢拉格')){
   const stacks=layers(p,'谢拉格');
   if(w.random()<coldChance(stacks))applyCold(e,stacks);

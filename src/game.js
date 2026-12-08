@@ -349,9 +349,9 @@ const totalRooms=roomsPerFloor*floorNames.length;
 // Fixed encounter budgets calibrated from full-health-clear entry medians.
 // Each row is neutral HP, attack and defense; roster factors describe combat roles.
 const stageBudgets=[
- [36,4,.5],[38,4.5,.7],[44,6,.9],[50,7.2,1.2],[54,8,1.6],[43,5,1.4],
- [62,12,3],[79,16,3.5],[100,22,4],[126,30,5],[185,48,6],[180,43,7],
- [165,24,5],[230,31,6],[290,40,7],[360,52,8],[440,65,9],[485,71,10]
+ [36,4,1.5],[38,4.5,2],[44,6,2.1],[50,7.2,2.35],[55,8,3],[55,8,3],
+ [63,12,5],[81,16,6],[102,22,8],[129,30,10],[190,48,12],[184,43,14],
+ [168,24,9],[235,31,11],[297,40,14],[368,52,17],[450,65,20],[496,71,24]
 ];
 function localRoom(){return (room-1)%roomsPerFloor+1;}
 let roomEnteredAt=0;
@@ -441,13 +441,13 @@ function updateHatred(e,count){
  e.massCount=count;
 }
 function isTownEnemy(e){return e.kind===slammer.kind||e.kind===supplyCart.kind||e.kind===hatredBearer.kind||e.kind===tentacleMage.kind||e.kind===tentacleWarrior.kind||e.kind===tentacleMass.kind;}
-const hunterBase={isBoss:true,hp:8600,max:8600,attack:68,def:9,speed:68,ranged:false,
+const hunterBase={isBoss:true,hp:9500,max:9500,attack:106,def:18,speed:68,ranged:false,
     attackPeriod:1.45,look:-1,poseClock:0,nextQuarter:3};
-const jesseltonFirst={kind:'杰斯顿',isBoss:true,phase:1,r:22,heavy:true,blockWeight:3,hp:1200,max:1200,attack:7,def:.5,
-   ranged:true,speed:76,attackRange:900,attackPeriod:3.2,cd:2.4,look:1};
-const jesseltonSecond={phase:2,hp:1800,max:1800,ranged:false,speed:76,attack:10,attackPeriod:1.4,cd:1};
+const jesseltonFirst={kind:'杰斯顿',isBoss:true,phase:1,r:22,heavy:true,blockWeight:3,hp:1200,max:1200,attack:16,def:3,
+   ranged:true,speed:76,attackRange:900,attackPeriod:2.8,cd:2.4,look:1};
+const jesseltonSecond={phase:2,hp:1800,max:1800,ranged:false,speed:76,attack:28,def:6,attackPeriod:1.4,cd:1};
 const ducareBase={kind:'杜卡雷',isBoss:true,heavy:true,r:22,blockWeight:3,ranged:true,
- hp:7200,max:7200,attack:94,def:11,speed:64,attackRange:360,attackPeriod:2.7,look:1};
+ hp:7200,max:7200,attack:130,def:26,speed:64,attackRange:360,attackPeriod:2.7,look:1};
 const ducareSecondHealth=9600;
 const ducareSheets=[1,2].map(phase=>{
  if(typeof Image==='undefined')return null;
@@ -1100,7 +1100,7 @@ function pauseBuffs(){
   奇迹:`装备稀有度每升一级，抽取权重额外 ×${fmt(C.rarityFactor(p))}`,
   突袭:`冲刺距离 ${s.dash}，可存 ${s.charges} 次；冲刺后 ${C.dashBoostDuration(p)} 秒内攻击力 +${fmt(C.dashBonusPercent(p))}%（基础 2 秒，每满 10 层增加 1 秒）`,
   聚合:b.聚合<0?`每秒流失 ${fmt(-s.regen)} 生命，最低 1 点`:`每秒恢复 ${fmt(s.regen)} 生命`,
-  奥数:`命中施加削弱，敌人攻击力和防御力各降低 ${fmt(factions.weakenPercent(p))}%，持续 ${factions.weakenDuration*factions.statusDurationFactor(p)} 秒。再次命中刷新持续时间。`
+  奥数:`命中后，敌人防御降低 ${fmt(factions.weakenPercent(p))}%，受到的伤害提高 ${fmt(p.buffs.奥数)}%（每层奥数 +1%），持续 ${factions.weakenDuration*factions.statusDurationFactor(p)} 秒。再次命中刷新持续时间。`
  };
  if(hasEndOfTime()){
   effects.不屈=p.buffs.不屈>=unyieldingThreshold
@@ -2087,7 +2087,7 @@ function drawLungeDust(s){
  }
  ctx.restore();
 }
-const rushSpikeSpacing=32,rushSpikeRadius=7,rushSpikeDamage=6;
+const rushSpikeSpacing=32,rushSpikeRadius=7,rushSpikeDamage=16;
 const rushSpikeRise=.18,rushSpikeEnd=rushSpikeRise+3,rushSpikeLife=rushSpikeEnd+.24;
 const jesseltonRushCount=5;
 function rushWindup(remaining){return remaining===jesseltonRushCount?.68:.44;}

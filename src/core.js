@@ -66,7 +66,7 @@ function effectValues(p){
   '基础攻击间隔（秒）':s.rate,'冲刺充能（秒）':s.cooldown,'冲刺距离':s.dash,
   '可储存冲刺次数':s.charges,'冲刺后攻击加成（%）':dashBonusPercent(p),'冲刺后加攻时长（秒）':dashBoostDuration(p),
   '金币收益倍率':coinMultiplier(p),'稀有度权重倍率':rarityFactor(p),
-  '命中削弱敌方攻防（%）':factions.weakenPercent(p),'金币':p.coins,'助力层数':p.buffs.助力,
+  '命中降低敌方防御（%）':factions.weakenPercent(p),'命中易伤（%）':p.buffs.奥数,'金币':p.coins,'助力层数':p.buffs.助力,
   '莱塔尼亚层数':factions.layers(p,'莱塔尼亚')
  };
 }
